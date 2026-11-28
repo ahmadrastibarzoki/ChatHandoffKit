@@ -96,16 +96,25 @@ def diagnose(
     if token is None:
         raise HandoffError("OAuth token missing; run chathandoff drive auth on your own computer first")
 
-    service = live_service(token_file)
-    # OAuth/API smoke test. No names or file contents are fetched or logged.
-    service.files().list(pageSize=1, fields="nextPageToken,files(id)").execute()
-    result["drive_api"] = "READ_OK"
+    # Read local connection metadata before the API call, if requested.
+    folder_id = connection(root)["folder_id"] if check_folder else None
+    try:
+        service = live_service(token_file)
+        # OAuth/API smoke test. No names or file contents are fetched or logged.
+        service.files().list(pageSize=1, fields="nextPageToken,files(id)").execute()
+        result["drive_api"] = "READ_OK"
+        if check_folder:
+            folder = service.files().get(
+                fileId=folder_id, fields="id,mimeType,trashed"
+            ).execute()
+    except Exception:
+        # External libraries can include request or credential details in errors.
+        # Keep a fixed diagnostic message instead of forwarding their exception text.
+        raise HandoffError(
+            "Drive API diagnostic failed; check local authorization and connectivity"
+        ) from None
 
     if check_folder:
-        folder_id = connection(root)["folder_id"]
-        folder = service.files().get(
-            fileId=folder_id, fields="id,mimeType,trashed"
-        ).execute()
         if folder.get("mimeType") != FOLDER_MIME or folder.get("trashed", False):
             raise HandoffError("Connected Drive folder is missing, trashed or not a folder")
         result["connected_folder"] = "READ_OK"
