@@ -194,3 +194,36 @@ def test_cli_does_not_print_sensitive_config(tmp_path, capsys):
     assert "refresh-token-must-not-appear" not in out.out
     assert "client-secret-not-to-print" not in out.out
     assert not out.err
+
+@pytest.mark.parametrize("error_type", [ValueError, OSError, RuntimeError])
+def test_online_error_does_not_disclose_external_error_text(tmp_path, monkeypatch, capsys, error_type):
+    token = token_json(tmp_path)
+
+    def fail(_):
+        raise error_type("synthetic-secret-must-not-leak")
+
+    monkeypatch.setattr(drive_doctor, "live_service", fail)
+    rc = main(["drive", "doctor", "--token-file", str(token), "--online"])
+    out = capsys.readouterr()
+    assert rc == 2
+    assert "Drive API diagnostic failed" in out.err
+    assert "synthetic-secret-must-not-leak" not in out.err + out.out
+
+
+def test_online_request_failure_does_not_disclose_error_text(tmp_path, monkeypatch, capsys):
+    token = token_json(tmp_path)
+
+    class FailingRequest:
+        def execute(self):
+            raise ValueError("synthetic-request-secret")
+
+    class FailingFiles(Files):
+        def list(self, **kwargs):
+            return FailingRequest()
+
+    monkeypatch.setattr(drive_doctor, "live_service", lambda _: Service(FailingFiles()))
+    rc = main(["drive", "doctor", "--token-file", str(token), "--online"])
+    out = capsys.readouterr()
+    assert rc == 2
+    assert "Drive API diagnostic failed" in out.err
+    assert "synthetic-request-secret" not in out.err + out.out
