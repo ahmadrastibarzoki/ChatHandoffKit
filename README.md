@@ -6,7 +6,7 @@
 
 ChatHandoffKit is an **early-stage, local-first open-source CLI** for documenting, checkpointing, versioning, and resuming long-running AI-assisted projects. It saves portable Markdown files outside your chat history and can publish reviewed checkpoints through a **user-configured Git remote** (including GitHub).
 
-> **Honest scope:** v0.2 introduces an optional Google Drive API adapter with desktop OAuth and explicit Markdown push/pull. Its Drive operations are tested against an offline fake API; **live Google OAuth/Drive acceptance is pending user setup**. It does **not** extract chat histories automatically, create GitHub repositories, guarantee full context recovery, or offer hosted AI memory.
+> **Honest scope:** v0.2.1 is an experimental pre-release with OAuth diagnostics. v0.2 introduces an optional Google Drive API adapter with desktop OAuth and explicit Markdown push/pull. Its Drive operations are tested against an offline fake API; **live Google OAuth/Drive acceptance is pending user setup**. It does **not** extract chat histories automatically, create GitHub repositories, guarantee full context recovery, or offer hosted AI memory.
 
 ## Why?
 
@@ -155,7 +155,7 @@ The checkpoint updates a **marked managed block** in `CURRENT_STATE.md` and appe
 - The tool does not verify whether your written project facts are true; it maintains documents that a human must substantiate.
 - Retention, authentication, backups, and GitHub account security remain your responsibility.
 
-For a privacy-preserving preflight, run chathandoff drive doctor --client-secrets YOUR_PRIVATE_CLIENT_JSON. After consenting in your own browser, run chathandoff drive doctor --online; optional --check-folder validates a configured app-owned folder. A green offline check **does not** mean live OAuth has passed. See the [operator-run OAuth acceptance checklist](docs/drive-oauth-acceptance.md).
+For a privacy-preserving preflight, run `chathandoff drive doctor --client-secrets YOUR_PRIVATE_CLIENT_JSON`. After consenting in your own browser, run `chathandoff drive doctor --online`; optional `--check-folder` validates metadata for a configured app-visible folder. A green offline check **does not** mean live OAuth has passed. See the [operator-run OAuth acceptance checklist](docs/drive-oauth-acceptance.md).
 
 See [Security Policy](SECURITY.md) and [Architecture](docs/architecture.md).
 
@@ -164,7 +164,7 @@ See [Security Policy](SECURITY.md) and [Architecture](docs/architecture.md).
 - [Workflow and reproducible offline demo](docs/workflow.md)
 - [Architecture](docs/architecture.md)
 - [GitHub setup](docs/github-setup.md)
-- [Google Drive proposal (not implemented)](docs/google-drive-setup.md)
+- [Experimental Google Drive setup](docs/google-drive-setup.md)
 - [Roadmap](docs/roadmap.md)
 - [Reusable assistant prompts](prompts/)
 - [Synthetic sample project](examples/sample-project/)
@@ -177,7 +177,7 @@ python -m pip install -e . pytest
 python -m pytest -q
 ```
 
-CI tests are configured for Python 3.10–3.13. The v0.2 CI result must be verified after its new commit. Tests cover local initialization, checkpoints, history preservation, opt-in concurrency guard, basic secret detection, manual Git staging, pushing to a local bare repository and rejection of divergent history.
+CI tests are configured for Python 3.10–3.13. See GitHub Actions for the CI results for the exact revision in use. Tests cover local initialization, checkpoints, history preservation, opt-in concurrency guard, basic secret detection, manual Git staging, pushing to a local bare repository and rejection of divergent history.
 
 ## Author
 

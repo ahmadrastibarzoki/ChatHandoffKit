@@ -1,0 +1,106 @@
+name: Publish v0.2.1 experimental release
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v021.yml'
+permissions:
+  contents: read
+concurrency:
+  group: release-v021
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'ahmadrastibarzoki/ChatHandoffKit'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install and test the exact release revision
+        run: |
+          python -m pip install -e . pytest
+          python -m pytest -q
+          test "$(chathandoff --version)" = "chathandoff 0.2.1"
+          python -c "from importlib.metadata import version; assert version('chathandoffkit') == '0.2.1'"
+      - name: Build source-derived wheel
+        run: python -m pip wheel --no-deps . --wheel-dir /tmp/chathandoff-wheels
+      - name: Basic tracked-file confidentiality gate
+        run: |
+          python - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+          paths = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          suspicious = []
+          patterns = [
+              re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"),
+              re.compile(r"github_pat_[A-Za-z0-9_]{40,}"),
+              re.compile(r"ya29\.[A-Za-z0-9_-]{20,}"),
+              re.compile(r"(?m)^-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----$"),
+          ]
+          for name in filter(None, paths):
+              p = Path(name)
+              n = p.name.lower()
+              if (".chathandoff" in p.parts or n in {"credentials.json", "token.json", "google-drive-token.json"} or
+                  (n.endswith(".json") and ("client_secret" in n or "client_secrets" in n)) or
+                  n.endswith((".pem", ".key")) or (n.startswith(".env") and n != ".env.example")):
+                  suspicious.append(name)
+              # Tests contain intentionally synthetic credential-pattern fixtures.
+              if p.parts[0] == "tests" or not p.is_file():
+                  continue
+              data = p.read_bytes()
+              if b"\x00" not in data:
+                  text = data.decode("utf-8", errors="ignore")
+                  if any(pattern.search(text) for pattern in patterns):
+                      suspicious.append(name)
+          if suspicious:
+              raise SystemExit("Review possible credential material in tracked files: " + ", ".join(sorted(set(suspicious))))
+          print("Basic tracked-file confidentiality gate passed (not a comprehensive secret audit).")
+          PY
+  publish:
+    needs: verify
+    if: github.repository == 'ahmadrastibarzoki/ChatHandoffKit'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create one fixed, source-only GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.2.1 >/dev/null 2>&1; then
+            echo "v0.2.1 already exists; refusing to overwrite it."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/v0.2.1" >/dev/null 2>&1; then
+            echo "Tag v0.2.1 already exists; refusing to overwrite it."
+            exit 1
+          fi
+          cat > /tmp/release-notes.md <<'NOTES'
+          ## OAuth Diagnostics & Drive Safety Checks
+
+          Experimental source-only pre-release of ChatHandoffKit.
+
+          - Added `chathandoff drive doctor`: offline Desktop OAuth configuration, exact drive.file scope, client/token identity and local token permission checks.
+          - Optional read-only API smoke test and app-visible folder metadata verification; no remote file modifications by the diagnostic. Token refresh can update the local token.
+          - Offline fake-API tests, including sanitized external-error output, and a user-run real-account acceptance checklist.
+          - Version metadata, README, security guidance and changelog updated.
+
+          ### Verification and limits
+          Release workflow requires pytest, CLI/package version checks, wheel build and a basic tracked-file confidentiality gate on Python 3.10–3.13 before publication.
+          Real Google-account OAuth and end-to-end live Drive push/pull acceptance remain NOT RUN. This is not a production-ready Drive integration or a secure vault. No automatic chat extraction, GitHub REST provider or cross-provider auto-sync. No PyPI publication or binary distribution.
+
+          See SECURITY.md and docs/drive-oauth-acceptance.md in the tagged source.
+          NOTES
+          gh release create v0.2.1 --repo "$GH_REPO" --target "$GITHUB_SHA" --prerelease --title "v0.2.1 — OAuth Diagnostics & Drive Safety Checks" --notes-file /tmp/release-notes.md
+          gh release view v0.2.1 --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft

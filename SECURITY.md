@@ -2,7 +2,7 @@
 
 ## Release status
 
-ChatHandoffKit v0.1 is an early-stage local CLI. It is **not a secure vault** and its pattern-based secret checks are incomplete. Do not rely on `validate` alone to keep confidential information safe.
+ChatHandoffKit v0.2.1 is an early-stage local CLI with experimental Drive support. It is **not a secure vault** and its pattern-based secret checks are incomplete. Do not rely on `validate` alone to keep confidential information safe.
 
 ## Principles
 
@@ -27,3 +27,4 @@ This release does not implement encryption at rest, permissions management, gran
 - Access tokens/refresh tokens are saved in a local config directory, and `.chathandoff/` is ignored by Git.
 - Review the Markdown workspace before pushing; a private Drive folder is not a password manager.
 - SHA-256 baselines detect common conflicting edits but not an atomic write race during a multi-file transfer.
+- OAuth Doctor's online checks request only IDs and folder metadata; they may refresh the local token. The mocked tests are not a completed real-account acceptance test.
