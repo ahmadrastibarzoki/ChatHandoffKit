@@ -2,7 +2,7 @@
 
 ## Scope of this release
 
-Current implementation: **local Markdown workspace + optional Git repository and Git remote transport**. GitHub works through ordinary Git credentials and remotes, not a dedicated REST API adapter. Google Drive is not implemented.
+Current implementation (v0.2.1 experimental pre-release): **local Markdown workspace + optional Git transport + optional Google Drive adapter**. GitHub works through ordinary Git credentials and remotes, not a dedicated REST API adapter. Drive uses explicit Markdown push/pull with Desktop OAuth (`drive.file`) and an app-visible folder. Offline fake-API tests and OAuth doctor tests have passed; real-account OAuth and end-to-end transfers remain unverified.
 
 ```mermaid
 flowchart LR
@@ -13,14 +13,16 @@ flowchart LR
     GIT -->|Explicit user-triggered push| REMOTE[GitHub or other Git remote]
     FS --> RESUME[Bounded resume context]
     RESUME --> NEW[New AI conversation]
-    FUTURE[Planned Google Drive adapter] -.-> CORE
+    FS --> DRIVE[Experimental Drive adapter]
+    DRIVE -->|Explicit push / pull| FOLDER[App-owned Drive folder]
+    OAUTH[Desktop OAuth drive.file] --> DRIVE
 ```
 
 ## Data model
 
 Each project has a stable, lowercase/hyphenated slug and seven Markdown documents. `CURRENT_STATE.md` reserves an explicitly delimited managed block. Checkpoint edits only this block and appends to `SESSION_LOG.md`; optional dated entry goes to `DECISIONS.md`. Other manual notes remain. `PROJECTS_INDEX.md` lists project links.
 
-Storage independence in v0.1 is achieved through plain files; a provider interface is a future refactor, not yet shipped. This matters because a future Google Drive implementation should not force a different document schema.
+Storage independence is achieved through plain Markdown files. The v0.2 Drive adapter preserves that document schema. A general provider interface is a future refactor, not yet shipped.
 
 ## State transition
 
@@ -43,7 +45,7 @@ stateDiagram-v2
 
 ## Next architecture milestone
 
-Introduce a minimal provider protocol (create/read/write/verify/history) and a tested Google Drive adapter using least-privilege OAuth scopes. Add concurrency policies, explicit conflict visualization and backup/rollback behavior. See [roadmap](roadmap.md).
+Complete the [operator-run live OAuth acceptance](drive-oauth-acceptance.md) before calling the experimental adapter production-tested. Then prioritize concurrency-safe write preconditions, explicit conflict visualization and recovery from partial transfers. A general provider protocol (create/read/write/verify/history) remains a possible later refactor. See [roadmap](roadmap.md).
 
 ## Experimental Google Drive adapter — v0.2
 
