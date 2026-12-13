@@ -42,18 +42,22 @@ See the official Google documentation:
 In commands below replace CLIENT_JSON_PATH with an **absolute path** to the
 private desktop OAuth JSON. On PowerShell quote the path if it has spaces.
 
+## Isolated acceptance run
+
+Use a new private local directory outside the source checkout, synced folders and real project memory. Create a dedicated test token path in that directory, separate from the default token; do not overwrite an existing token. Use `--token-file TEST_TOKEN_PATH` consistently on `drive doctor`, `drive auth`, `drive init`, `drive push`, and `drive pull`. `drive connect` only binds a local folder ID and does not take this flag. Keep the token and the local `.chathandoff/drive.json` out of reports, Git and shared logs. Use a uniquely named disposable app-owned Drive folder (`drive init --name UNIQUE_TEST_NAME`). No production folder reuse, sharing, deletion or credential upload is needed. Stop at a failed prerequisite; do not broaden scopes or change the cloud project to bypass a failure.
+
 ## Phase A — preflight and interactive authorization
 
 1. Run:
 
-   chathandoff drive doctor --client-secrets CLIENT_JSON_PATH
+   chathandoff drive doctor --client-secrets CLIENT_JSON_PATH --token-file TEST_TOKEN_PATH
 
    Expected: desktop_client: CHECKED; local_token can be MISSING;
    drive_api: NOT_CHECKED. **This does not authenticate anything.**
 
 2. Run on YOUR computer, and approve the consent in YOUR browser:
 
-   chathandoff drive auth --client-secrets CLIENT_JSON_PATH
+   chathandoff drive auth --client-secrets CLIENT_JSON_PATH --token-file TEST_TOKEN_PATH
 
    Confirm that the consent screen belongs to your own Google Cloud project
    and requests only the per-file Drive scope. No command should request a
@@ -61,7 +65,7 @@ private desktop OAuth JSON. On PowerShell quote the path if it has spaces.
 
 3. Verify the locally issued token and read-only API access:
 
-   chathandoff drive doctor --client-secrets CLIENT_JSON_PATH --online
+   chathandoff drive doctor --client-secrets CLIENT_JSON_PATH --token-file TEST_TOKEN_PATH --online
 
    Expected: desktop_client: CHECKED, local_token: PRESENT,
    drive_api: READ_OK. Record PASS for OAuth/API smoke-test only.
@@ -84,34 +88,34 @@ app-owned folder and fictional text only.
 
 2. Create an app-owned Drive folder:
 
-   chathandoff drive init --root memory-acceptance
+   chathandoff drive init --root memory-acceptance --name UNIQUE_TEST_NAME --token-file TEST_TOKEN_PATH
 
    Copy the folder ID from the command output to your **private local notes**.
 
 3. Inspect access without uploading data:
 
-   chathandoff drive doctor --root memory-acceptance --online --check-folder
+   chathandoff drive doctor --root memory-acceptance --token-file TEST_TOKEN_PATH --online --check-folder
 
    Expected: drive_api: READ_OK, connected_folder: READ_OK.
 
 4. Preview and explicitly transfer **only** the generated synthetic Markdown:
 
-   chathandoff drive push --root memory-acceptance --dry-run
-   chathandoff drive push --root memory-acceptance
-   chathandoff drive push --root memory-acceptance --dry-run
+   chathandoff drive push --root memory-acceptance --token-file TEST_TOKEN_PATH --dry-run
+   chathandoff drive push --root memory-acceptance --token-file TEST_TOKEN_PATH
+   chathandoff drive push --root memory-acceptance --token-file TEST_TOKEN_PATH --dry-run
 
    The last preview should report no changed files.
 
 5. Create a separate, empty directory memory-acceptance-restored and run:
 
    chathandoff drive connect --root memory-acceptance-restored --folder-id YOUR_FOLDER_ID
-   chathandoff drive pull --root memory-acceptance-restored --dry-run
-   chathandoff drive pull --root memory-acceptance-restored
+   chathandoff drive pull --root memory-acceptance-restored --token-file TEST_TOKEN_PATH --dry-run
+   chathandoff drive pull --root memory-acceptance-restored --token-file TEST_TOKEN_PATH
    chathandoff validate --root memory-acceptance-restored
 
    Do not run chathandoff init in the empty restore directory before pull.
 
-6. Compare the restored, fictional Markdown with the original. Run a small
+6. Compare the relative path set and SHA-256 of every restored `.md` file against the original. Exclude local token and connection metadata. Require exact equality and record only counts and pass/fail in a sanitized report. Run a small
    change in one workspace and use push --dry-run to verify previews;
    do not deliberately modify valuable Drive data. For conflict behavior,
    rely on the deterministic offline tests unless you have a disposable
@@ -128,6 +132,7 @@ app-owned folder and fictional text only.
 | Synthetic push and no-op repeat | PASS | NOT RUN |
 | Restore to empty workspace | PASS | NOT RUN |
 | Validation of restored files | PASS | NOT RUN |
+| Relative Markdown path set and SHA-256 equality | PASS | NOT RUN |
 
 Do NOT report these as passing based only on offline CI or a successful
 ChatGPT Google Drive connector call.
